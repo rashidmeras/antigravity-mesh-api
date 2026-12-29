@@ -167,14 +167,32 @@ Edit `~/.gemini/config/mcp_config.json` globally (or `.agents/mcp_config.json` f
 }
 ```
 
-### Option C — Antigravity CLI (`agy`)
-```bash
-# OAuth ("Sign in with Mesh") — then run /mcp to Authenticate
-agy mcp add --type http mesh-api https://api.meshapi.ai/mcp/
+### Option C — Antigravity CLI (`agy`) *(configures CLI, Desktop App & Mobile Remote Control at once)*
+Both the **Antigravity Desktop App** and **CLI** share `~/.gemini/config/mcp_config.json`, so this single command sets up both (and any **Mobile Remote Control** session paired to your desktop):
 
-# Or with a static API key header
+```bash
+# With a static API key header (fastest, no browser auth needed)
 agy mcp add --type http -H "Authorization: Bearer rsk_YOUR_MESH_API_KEY" mesh-api https://api.meshapi.ai/mcp/
+
+# Or OAuth ("Sign in with Mesh") — then run /mcp to Authenticate
+agy mcp add --type http mesh-api https://api.meshapi.ai/mcp/
 ```
+
+### Option D — Built-in Workspace Skill *(No MCP Needed — Works on Mobile Cloud / Remote, Web, Desktop & CLI)*
+Standalone **Antigravity Mobile (Remote / cloud)** sessions run in cloud sandboxes and don't read your desktop's `~/.gemini/config/mcp_config.json`. This repository ships a ready-to-use Antigravity Skill at [`.agents/skills/mesh-api/SKILL.md`](./.agents/skills/mesh-api/SKILL.md):
+
+1. Attach `rashidmeras/antigravity-mesh-api` to your Antigravity project.
+2. Save `MESH_API_KEY` (`rsk_...`, allowed host `api.meshapi.ai`) in Antigravity's environment secrets (or `.env` locally).
+3. Ask Antigravity in natural language on **Mobile, Web, Desktop, or CLI** (e.g., *"Use Mesh to compare Claude Haiku and GPT-4o-mini"* or *"Ask Mesh to generate an icon"*), and it will automatically activate the `mesh-api` skill and run this repo's CLI.
+
+#### Quick Summary by Antigravity Surface
+
+| Surface | Recommended Integration |
+| :--- | :--- |
+| **CLI (`agy`)** | `agy mcp add ...` (MCP) + `antigravity-mesh-api` CLI / Skill |
+| **Desktop App** | Automatically inherits `~/.gemini/config/mcp_config.json` from `agy mcp add` (or edit JSON directly) |
+| **Mobile (Remote Control)** | Inherits your paired desktop's `mesh-api` MCP server automatically |
+| **Mobile (Cloud / Remote) & Web** | Built-in [`.agents/skills/mesh-api/SKILL.md`](./.agents/skills/mesh-api/SKILL.md) + `MESH_API_KEY` secret |
 
 ### Selecting Mesh Models Inside the Antigravity App
 
@@ -372,6 +390,8 @@ const client = new OpenAI({
 
 ```text
 antigravity-mesh-api/
+├── .agents/skills/mesh-api/
+│   └── SKILL.md               # Antigravity workspace skill (works on Mobile Cloud, Web, Desktop & CLI)
 ├── .github/workflows/ci.yml   # GitHub Actions CI running tests & CLI check on Node 22
 ├── src/
 │   ├── config.ts              # Zero-dependency .env loader & MeshConfig validation
