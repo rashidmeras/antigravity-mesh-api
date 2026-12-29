@@ -8,7 +8,7 @@
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen)](#zero-dependency-design)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-[Overview](#overview) · [Why Antigravity + Mesh API](#why-integrate-mesh-api-with-google-antigravity) · [Use Cases](#real-world-use-cases) · [Features](#feature-matrix) · [Quickstart](#quickstart) · [Antigravity MCP Setup](#connecting-mesh-api-as-an-mcp-server-in-antigravity) · [CLI Reference](#cli-reference) · [Library API](#typescript-library-api) · [Architecture](#project-structure)
+[Overview](#overview) · [Why Antigravity + Mesh API](#why-integrate-mesh-api-with-google-antigravity) · [Use Cases](#real-world-use-cases) · [Features](#feature-matrix) · [Quickstart](#quickstart) · [Antigravity MCP Setup](#connecting-mesh-api-as-an-mcp-server-in-antigravity) · [Selecting Models](#selecting-mesh-models-inside-the-antigravity-app) · [CLI Reference](#cli-reference) · [Library API](#typescript-library-api) · [Architecture](#project-structure)
 
 ---
 
@@ -174,6 +174,47 @@ agy mcp add --type http mesh-api https://api.meshapi.ai/mcp/
 
 # Or with a static API key header
 agy mcp add --type http -H "Authorization: Bearer rsk_YOUR_MESH_API_KEY" mesh-api https://api.meshapi.ai/mcp/
+```
+
+### Selecting Mesh Models Inside the Antigravity App
+
+Mesh API models **do not appear in Antigravity's built-in model dropdown** under the chat composer—that picker only controls Antigravity's own agent model (plan models, or local Gemini models when using a personal Gemini API key in **Settings → Models → API Keys**).
+
+Once `mesh-api` is connected as an MCP server, select and call Mesh models directly in chat, through a persistent Antigravity Rule, or via this repo's CLI:
+
+#### 1. Select Mesh models directly in chat (via MCP tools)
+Name any Mesh model ID (`brand/model-name`) or Mesh MCP tool in your prompt:
+
+* **Browse available model IDs (free):**
+  > *"Use `mesh-api` `list_models` to show available Claude and OpenAI models."*
+* **Call a specific model:**
+  > *"Use `mesh-api` with `anthropic/claude-sonnet-4.5` to review this architecture and suggest improvements."*
+  > *"Use `mesh-api` with `openai/gpt-4o-mini` to summarize this file in 3 bullets."*
+* **Let Mesh Auto Routing pick the model:**
+  > *"Use `mesh-api` `router_select` to pick the best model for this task, then run it with `chat`."*
+* **Compare multiple models side by side:**
+  > *"Use `mesh-api` `compare` with `openai/gpt-4o-mini` and `anthropic/claude-haiku-4.5` to answer this prompt and synthesize the best response."*
+* **Generate an image with a specific image model:**
+  > *"Use `mesh-api` `generate_image` with `openai/gpt-image-1.5` to create a minimalist icon."*
+
+#### 2. Set default Mesh models with an Antigravity Rule (optional)
+To avoid typing model IDs every time, create a rule at `~/.gemini/config/rules/mesh-api.md` (applies globally) or `.agents/rules/mesh-api.md` (workspace-only):
+
+```markdown
+When I ask to "ask Mesh" or "use Mesh":
+- Default to `anthropic/claude-sonnet-4.5` for coding/architecture questions via `mesh-api` `chat`.
+- Use `openai/gpt-4o-mini` for quick summaries.
+- Use `openai/gpt-image-1.5` for image generation via `mesh-api` `generate_image`.
+```
+
+#### 3. Select models via this repo's CLI inside a workspace
+Inside a cloned `antigravity-mesh-api` workspace in the Antigravity App, you can also run (or ask Antigravity to run) the CLI directly:
+
+```bash
+npm run dev -- models claude
+npm run dev -- chat "Your prompt" --model anthropic/claude-sonnet-4.5
+npm run dev -- stream "Your prompt" --model auto --profile cost_first
+npm run dev -- compare "Your prompt" --models openai/gpt-4o-mini,anthropic/claude-haiku-4.5
 ```
 
 ---
