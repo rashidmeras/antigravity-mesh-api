@@ -2,6 +2,7 @@ node_modules/
 dist/
 .env
 mesh-priorities.json
+mesh_control_dashboard.html
 *.png
 *.jpg
 *.jpeg

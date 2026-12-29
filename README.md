@@ -144,6 +144,7 @@ Since Mesh models don't appear in Antigravity's built-in model dropdown, `antigr
   1. `mesh-priorities.json` (used automatically by `npm run dev -- chat "..." --task coding` with automatic fallback on errors), and
   2. **Antigravity Rules** in one click (`.agents/rules/mesh-api.md` for workspace or `~/.gemini/config/rules/mesh-api.md` globally).
 * **Route & Compare Playground:** Test Mesh's Auto Router for free (`POST /v1/router/select`) side-by-side against your Priority #1 pick, or run live parallel model comparisons (`POST /v1/chat/compare`).
+* **On-Demand Interactive Snapshot (`npm run dashboard:snapshot`):** Generate a self-contained `mesh_control_dashboard.html` artifact containing all 1,275+ live models, balance, spend breakdown, and Priority Rule exporter—ideal for Antigravity Mobile / Cloud sessions (just ask Antigravity to *"open Mesh dashboard"*).
 
 ---
 
