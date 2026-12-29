@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "initial-starter"]
+  pull_request:
+
+jobs:
+  test:
+    name: Test on Node.js 22
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Verify CLI entrypoint
+        run: npm run dev -- --help

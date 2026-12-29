@@ -1,70 +1,320 @@
 # antigravity-mesh-api
 
-Zero-dependency Node.js 22+ TypeScript starter integrating the [Mesh API](https://developers.meshapi.ai) gateway (`https://api.meshapi.ai/v1`) with:
+**Zero-dependency Node.js 22+ TypeScript starter & CLI for integrating [Mesh API](https://meshapi.ai) (`https://api.meshapi.ai/v1`) with [Google Antigravity](https://antigravity.google).**
 
-- **Chat Completions & Streaming** (`POST /v1/chat/completions`, SSE streaming) across 1,000+ models
-- **Auto Routing** (`model: "auto"`, `weight_profile`, response header/body metadata, and free preview via `POST /v1/router/select`)
-- **Model Compare** (`POST /v1/chat/compare`) for parallel multi-model evaluation + synthesis
-- **Image Generation** (`POST /v1/images/generations`) with automatic saving of `data:` URIs, `b64_json`, or remote URLs
-- **Vision** (`POST /v1/chat/completions`) accepting remote URLs or local image files
+[![CI](https://github.com/rashidmeras/antigravity-mesh-api/actions/workflows/ci.yml/badge.svg)](https://github.com/rashidmeras/antigravity-mesh-api/actions/workflows/ci.yml)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.18-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Native_Execution-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen)](#zero-dependency-design)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-## Setup
+[Overview](#overview) · [Why Antigravity + Mesh API](#why-integrate-mesh-api-with-google-antigravity) · [Use Cases](#real-world-use-cases) · [Features](#feature-matrix) · [Quickstart](#quickstart) · [Antigravity MCP Setup](#connecting-mesh-api-as-an-mcp-server-in-antigravity) · [CLI Reference](#cli-reference) · [Library API](#typescript-library-api) · [Architecture](#project-structure)
 
-No `npm install` is required on Node.js 22.18+ (uses native TypeScript execution, `fetch`, and `node:test`).
+---
 
-Set your `MESH_API_KEY` (`rsk_...` from https://meshapi.ai) in your environment or copy `.env.example` to `.env`:
+## Overview
+
+`antigravity-mesh-api` gives developers a production-ready, zero-dependency TypeScript client and CLI for the **Mesh API** unified AI gateway (`https://api.meshapi.ai/v1`) alongside a verified setup guide for connecting Mesh's hosted **MCP server** (`https://api.meshapi.ai/mcp/`) inside **Google Antigravity**.
+
+With a single Mesh API key (`rsk_...`), your codebase and Antigravity workflows gain unified access to **1,200+ AI models** across OpenAI, Anthropic, Google, Black Forest Labs, Alibaba, and more—covering **Chat Completions**, **SSE Streaming**, **Auto Routing**, **Parallel Model Compare**, **Image Generation**, **Multimodal Vision**, and **Live Catalog Discovery**.
+
+```mermaid
+flowchart LR
+    Dev["Developer / CI / App"] --> REST["antigravity-mesh-api (TypeScript Client & CLI)"]
+    Agy["Google Antigravity (App / IDE / CLI / Remote Agents)"] -->|"Streamable HTTP + OAuth / Key"| MCP["Mesh MCP Server (/mcp/)"]
+    Agy -->|"Runs code & tests"| REST
+    REST -->|"OpenAI-compatible & Native REST (/v1/*)"| GW["Mesh API Gateway (api.meshapi.ai)"]
+    MCP --> GW
+    GW --> Router["Auto Router (balanced / quality / cost / latency)"]
+    GW --> Compare["Parallel Model Compare + Judge"]
+    GW --> Media["Image Generation & Vision"]
+    Router --> Models["1,200+ Upstream Models (OpenAI, Anthropic, Google, Flux, Qwen...)"]
+    Compare --> Models
+    Media --> Models
+```
+
+---
+
+## Why Integrate Mesh API with Google Antigravity?
+
+Pairing **Google Antigravity** (your agentic coding environment) with **Mesh API** (a unified multi-model gateway) gives you the best of both worlds:
+
+| Advantage | What it unlocks |
+| :--- | :--- |
+| **1,200+ Models Alongside Antigravity** | Keep Antigravity's native agentic workflow for planning, editing, and verification while delegating specialized calls—multi-model second opinions, image generation, vision QA, or cost-optimized inference—to any model in Mesh's catalog. |
+| **Two Complementary Integration Paths** | Use **Mesh MCP** (`https://api.meshapi.ai/mcp/`) so the Antigravity agent can invoke Mesh tools directly inside chat, **and** use this **REST API starter** (`https://api.meshapi.ai/v1`) inside your application code, scripts, and CI pipelines. |
+| **Unified Billing, Spend Caps & Governance** | Manage one prepaid balance and API key instead of juggling separate accounts across OpenAI, Anthropic, Google, and Flux—complete with per-key rate limits, spend caps, model allowlists, and centralized usage logs. |
+| **Intelligent Auto Routing & Zero-Downtime Fallback** | Pass `model: "auto"` with a `weight_profile` (`balanced`, `quality_first`, `cost_first`, `latency_first`) to automatically route each prompt to the best model, inspect routing decisions for free via `POST /v1/router/select`, and fall back automatically on provider outages. |
+| **Zero-Dependency & Remote-Agent Friendly** | Built purely on Node.js 22+ built-ins (`fetch`, native `.ts` execution, SSE parsing, `node:test`). Works immediately in air-gapped or restricted-registry cloud environments (such as Antigravity Remote Agents) without running `npm install`. |
+
+> **Good to know:** Connecting Mesh API via MCP exposes Mesh's models and capabilities as **tools** the Antigravity agent can call (`chat`, `responses`, `compare`, `generate_image`, `web_search`, `file_search`, `list_models`, `get_balance`). It does **not** replace Antigravity's main agent model selector (Antigravity's BYOK setting only accepts a personal Gemini API key).
+
+---
+
+## Real-World Use Cases
+
+1. **Side-by-Side Model Evaluation & Prompt Engineering (`compareModels`)**
+   Fan out a single prompt to 2–10 models concurrently (`POST /v1/chat/compare`), inspect per-model latency and token usage, and optionally have a judge model synthesize the best answer—great for model selection, regression testing, and internal evals.
+2. **Cost- & Latency-Aware AI Backends (`chat` / `streamChat` + `previewAutoRoute`)**
+   Send simple queries to fast, inexpensive models (`--profile cost_first`) and complex architecture or reasoning prompts to frontier models (`--profile quality_first`) without maintaining custom routing heuristics.
+3. **End-to-End Multimodal Content & Vision QA Pipelines (`generateImage` + `analyzeImage`)**
+   Generate visual assets with frontier image models (`openai/gpt-image-1.5`), save `data:` URIs / `b64_json` / remote URLs to disk automatically, and verify or describe local images with multimodal vision models in the same pipeline.
+4. **Live Catalog Discovery & Model Governance (`listModels`)**
+   Query Mesh's live catalog (`GET /v1/models`) to discover available models, filter by provider or capability, and inspect context windows and pricing metadata programmatically.
+5. **Drop-In Prototyping & OpenAI SDK Migration**
+   Clone and run immediately on Node 22+ with zero dependencies—or reuse the exact same `MESH_API_KEY` and `https://api.meshapi.ai/v1` base URL with the official `openai` SDK in any existing service.
+
+---
+
+## Feature Matrix
+
+| Capability | Mesh Endpoint | `MeshClient` Method | CLI Command | Billing |
+| :--- | :--- | :--- | :--- | :--- |
+| **Catalog Discovery** | `GET /v1/models` | `listModels(filter?)` | `npm run dev -- models [filter]` | Free |
+| **Auto Router Preview** | `POST /v1/router/select` | `previewAutoRoute(opts)` | `npm run dev -- route "<prompt>"` | Free |
+| **Chat Completions** | `POST /v1/chat/completions` | `chat(opts)` | `npm run dev -- chat "<prompt>"` | Billed |
+| **Real-Time SSE Streaming** | `POST /v1/chat/completions` | `streamChat(opts, onToken)` | `npm run dev -- stream "<prompt>"` | Billed |
+| **Parallel Model Compare** | `POST /v1/chat/compare` | `compareModels(opts)` | `npm run dev -- compare "<prompt>"` | Billed |
+| **Image Generation & Save** | `POST /v1/images/generations` | `generateImage(opts)` + `saveGeneratedImage(...)` | `npm run dev -- image "<prompt>"` | Billed |
+| **Multimodal Vision** | `POST /v1/chat/completions` | `analyzeImage(opts)` | `npm run dev -- vision <img-or-url> "<prompt>"` | Billed |
+
+---
+
+## Quickstart
+
+### Prerequisites
+* **Node.js `>= 22.18.0`** (uses native TypeScript execution, built-in `fetch`, and `node:test` — **no `npm install` required**)
+* A **Mesh API key** (`rsk_...`) from [meshapi.ai](https://meshapi.ai) with prepaid credits for inference calls
+
+### 1. Clone and configure
 
 ```bash
+git clone https://github.com/rashidmeras/antigravity-mesh-api.git
+cd antigravity-mesh-api
 cp .env.example .env
 ```
 
-## CLI Usage
+Edit `.env` and add your Mesh API key:
+
+```env
+MESH_API_KEY=rsk_your_api_key_here
+MESH_BASE_URL=https://api.meshapi.ai/v1
+```
+
+### 2. Verify with unit tests (free, offline)
 
 ```bash
-# Show help
-npm run dev -- --help
+npm test
+```
 
+### 3. Run your first live commands
+
+```bash
+# Free: search the live Mesh catalog for Gemini models
+npm run dev -- models gemini
+
+# Free: preview which model Auto Routing selects for a hard architecture prompt
+npm run dev -- route "Design a distributed rate limiter in TypeScript" --profile quality_first
+
+# Stream a response using cost-optimized Auto Routing
+npm run dev -- stream "Say hello from Mesh API in one short sentence." --model auto --profile cost_first
+```
+
+---
+
+## Connecting Mesh API as an MCP Server in Antigravity
+
+In addition to using this REST starter in code, you can connect Mesh's hosted **Streamable HTTP MCP server** directly inside Google Antigravity—**no `npx mcp-remote` wrapper required**.
+
+> **Important tips:**
+> * Always include the **trailing slash** (`https://api.meshapi.ai/mcp/`) with no leading/trailing spaces so POST requests don't hit a `307` redirect.
+> * In the Antigravity App UI, do **not** paste the URL into the catalog search box (that causes `"No MCP servers found for https://api.meshapi.ai/mcp/"`). Click **`+ Custom`** next to the search field instead.
+
+### Option A — Antigravity App UI (Easiest)
+1. Open **Plugins → Installed → MCP Servers**.
+   *(If **MCP Servers** isn't visible, switch **Settings → General → Interface Layout** from **Knowledge Work** to **Software Engineering**.)*
+2. Click **Add MCP Server (+)** → **`+ Custom`** (next to the search box).
+3. Enter `https://api.meshapi.ai/mcp/` as the **Server URL** and click **Continue**.
+4. Name it `mesh-api`, then authenticate using either method:
+   * **OAuth ("Sign in with Mesh", recommended):** Leave **OAuth client** on **Automatic**, click **Add**, then click **Authenticate** next to `mesh-api`.
+   * **API Key:** Click **+ Add extra header**, set key `Authorization` and value `Bearer rsk_YOUR_MESH_API_KEY`, then click **Add**.
+
+### Option B — Direct `mcp_config.json` (App, Antigravity IDE, or CLI)
+Edit `~/.gemini/config/mcp_config.json` globally (or `.agents/mcp_config.json` for a single workspace):
+
+**With API Key:**
+```json
+{
+  "mcpServers": {
+    "mesh-api": {
+      "serverUrl": "https://api.meshapi.ai/mcp/",
+      "headers": {
+        "Authorization": "Bearer rsk_YOUR_MESH_API_KEY"
+      }
+    }
+  }
+}
+```
+
+**With OAuth (no API key required):**
+```json
+{
+  "mcpServers": {
+    "mesh-api": {
+      "serverUrl": "https://api.meshapi.ai/mcp/"
+    }
+  }
+}
+```
+
+### Option C — Antigravity CLI (`agy`)
+```bash
+# OAuth ("Sign in with Mesh") — then run /mcp to Authenticate
+agy mcp add --type http mesh-api https://api.meshapi.ai/mcp/
+
+# Or with a static API key header
+agy mcp add --type http -H "Authorization: Bearer rsk_YOUR_MESH_API_KEY" mesh-api https://api.meshapi.ai/mcp/
+```
+
+---
+
+## CLI Reference
+
+Run `npm run dev -- --help` anytime to see all supported commands:
+
+```bash
 # List catalog models (optional substring filter)
 npm run dev -- models claude
 
-# Single chat completion
+# Non-streaming chat completion (supports --model auto and --profile)
 npm run dev -- chat "Explain WebSockets in two sentences" --model openai/gpt-4o-mini
 
-# Streaming chat with Mesh Auto Routing
+# Streaming chat with Auto Routing metadata
 npm run dev -- stream "Write a haiku about TypeScript" --model auto --profile cost_first
 
-# Preview Auto Routing decision (no inference billed)
+# Free Auto Router decision preview (no inference tokens billed)
 npm run dev -- route "Design a distributed rate limiter" --profile quality_first
 
-# Compare multiple models side by side
-npm run dev -- compare "Explain vector search in two sentences" --models openai/gpt-4o-mini,anthropic/claude-haiku-4.5
+# Parallel side-by-side model comparison (+ optional judge synthesis)
+npm run dev -- compare "Explain vector search in two sentences" \
+  --models openai/gpt-4o-mini,anthropic/claude-haiku-4.5
 
-# Generate an image and save to disk
-npm run dev -- image "A cozy minimalist desk setup" --model openai/gpt-image-1.5 --out desk.png
+# Skip judge synthesis for faster raw comparisons
+npm run dev -- compare "Explain WebSockets in one sentence." \
+  --models openai/gpt-4o-mini,anthropic/claude-haiku-4.5 --skip-comparison
 
-# Analyze a local image or URL with Vision
-npm run dev -- vision ./desk.png "Describe what is on this desk" --model openai/gpt-4o-mini
+# Generate an image and save it locally
+npm run dev -- image "A minimalist watercolor of a blue coffee mug on a wooden desk" \
+  --model openai/gpt-image-1.5 --size 1024x1024 --out mug.png
+
+# Analyze a local image file or remote HTTPS image URL with Vision
+npm run dev -- vision ./mug.png "Describe the main objects and art style in 1-2 sentences." \
+  --model openai/gpt-4o-mini
 ```
 
-## Library Usage
+### Sample Verified Output
+
+**Auto Router preview (`route`):**
+```json
+{
+  "model": "anthropic/claude-sonnet-5.5",
+  "auto_router": {
+    "fallback_used": false,
+    "fallback_reason": null,
+    "router_version": "v15"
+  },
+  "reasoning_effort": "high"
+}
+```
+
+**Parallel comparison (`compare`):**
+```text
+=== openai/gpt-4o-mini (942ms) ===
+WebSockets are a communication protocol that enables persistent, bidirectional connections...
+
+=== anthropic/claude-haiku-4.5 (638ms) ===
+WebSockets enable persistent, bidirectional communication between a client and server...
+```
+
+---
+
+## TypeScript Library API
+
+Import [`MeshClient`](./src/meshClient.ts) directly into any Node.js 22+ TypeScript module:
+
+### Chat & Auto Routing
 
 ```ts
 import { MeshClient } from "./src/index.ts";
 
-const mesh = new MeshClient(); // reads MESH_API_KEY from env
+const mesh = new MeshClient(); // reads MESH_API_KEY and MESH_BASE_URL from env
 
 const reply = await mesh.chat({
   model: "auto",
-  weightProfile: "balanced",
-  messages: [{ role: "user", content: "Summarize CQRS in 2 sentences." }],
+  weightProfile: "balanced", // "balanced" | "quality_first" | "cost_first" | "latency_first"
+  systemPrompt: "Answer concisely.",
+  messages: [{ role: "user", content: "Summarize CQRS in two sentences." }],
 });
 
-console.log(reply.routing?.resolvedModelId, reply.content);
+console.log("Resolved model:", reply.routing?.resolvedModelId);
+console.log("Answer:", reply.content);
 ```
 
-## Using with the Official OpenAI SDK (Optional)
+### Streaming with Routing Header Inspection
 
-If you prefer the `openai` npm package in your own app, point `baseURL` to Mesh:
+```ts
+const streamed = await mesh.streamChat(
+  {
+    model: "auto",
+    weightProfile: "cost_first",
+    messages: [{ role: "user", content: "Write a 3-line poem about APIs." }],
+  },
+  (token) => process.stdout.write(token)
+);
+
+console.log("\nServed by:", streamed.routing?.resolvedModelId ?? streamed.model);
+```
+
+### Parallel Model Compare
+
+```ts
+const comparison = await mesh.compareModels({
+  models: ["openai/gpt-4o-mini", "anthropic/claude-haiku-4.5"],
+  messages: [{ role: "user", content: "Explain event sourcing in 2 sentences." }],
+  comparisonInstructions: "Focus on technical precision and conciseness.",
+});
+
+for (const result of comparison.results) {
+  console.log(result.model, `${result.latency_ms}ms`, result.content);
+}
+console.log("Judge synthesis:", comparison.comparison);
+```
+
+### Image Generation & Local-File Vision
+
+```ts
+const generated = await mesh.generateImage({
+  model: "openai/gpt-image-1.5",
+  prompt: "A minimalist isometric illustration of a cloud gateway",
+  size: "1024x1024",
+});
+
+// Automatically decodes data: URIs, b64_json, or downloads https:// URLs
+await mesh.saveGeneratedImage(generated.images[0], "./gateway.png");
+
+// Accepts local file paths (auto-encoded to base64 data URI), data URIs, or HTTPS URLs
+const vision = await mesh.analyzeImage({
+  image: "./gateway.png",
+  prompt: "Describe the composition and colors in this illustration.",
+  model: "openai/gpt-4o-mini",
+});
+
+console.log(vision.content);
+```
+
+### Optional: Drop-In OpenAI SDK Usage
+
+Because Mesh's `/v1` endpoints are OpenAI-compatible, you can also point the official `openai` npm package at Mesh in any existing codebase:
 
 ```ts
 import OpenAI from "openai";
@@ -75,8 +325,40 @@ const client = new OpenAI({
 });
 ```
 
-## Running Tests
+---
 
-```bash
-npm test
+## Project Structure
+
+```text
+antigravity-mesh-api/
+├── .github/workflows/ci.yml   # GitHub Actions CI running tests & CLI check on Node 22
+├── src/
+│   ├── config.ts              # Zero-dependency .env loader & MeshConfig validation
+│   ├── types.ts               # Strict TypeScript types for all Mesh endpoints
+│   ├── meshClient.ts          # Typed MeshClient (chat, SSE stream, route, compare, image, vision)
+│   ├── cli.ts                 # Command-line interface for testing every capability
+│   └── index.ts               # Public library exports
+├── tests/
+│   └── meshClient.test.ts     # 10 unit tests using node:test and injected mock fetch
+├── .env.example               # Environment variable template (never commit .env)
+├── package.json               # Node 22+ scripts (zero dependencies)
+├── tsconfig.json              # Strict erasable TypeScript config
+└── LICENSE                    # MIT License
 ```
+
+### Zero-Dependency Design
+All runtime and test functionality uses built-in Node.js 22 APIs (`fetch`, `ReadableStream`, `TextDecoder`, `node:fs/promises`, `node:test`, `node:assert/strict`) and erasable TypeScript syntax (`erasableSyntaxOnly: true`). That means zero supply-chain bloat, sub-second test runs, and instant execution anywhere Node 22+ is available.
+
+---
+
+## Testing & Security
+
+* **Run the test suite:** `npm test` executes 10 unit tests covering config validation, Mesh catalog array parsing, Auto Routing body & header metadata, SSE streaming, `/v1/router/select`, `/v1/chat/compare`, image generation + saving, local-file Vision base64 encoding, and structured API error surfacing—all offline via injected mock `fetch`.
+* **Keep keys safe:** Never commit `.env` or hardcode `rsk_...` keys in source files. Configure per-key spend caps, rate limits, and model allowlists in the [Mesh Dashboard](https://meshapi.ai).
+* **Resources:** [Mesh API Quickstart](https://developers.meshapi.ai/docs/getting-started/quickstart) · [Mesh MCP Docs](https://developers.meshapi.ai/agent/mcp) · [Model Catalog & Pricing](https://meshapi.ai/models) · [Google Antigravity MCP Docs](https://antigravity.google/docs/mcp/)
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE).
