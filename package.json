@@ -1,0 +1,13 @@
+{
+  "name": "antigravity-mesh-api",
+  "version": "1.0.0",
+  "description": "Zero-dependency Node.js 22+ TypeScript starter integrating Mesh API (Chat, Streaming, Auto Routing, Model Compare, Image Generation & Vision)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "node src/cli.ts",
+    "test": "node --test tests/*.test.ts"
+  }
+}
