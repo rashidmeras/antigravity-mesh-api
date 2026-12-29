@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node src/cli.ts",
+    "dashboard": "node src/dashboard/server.ts",
     "test": "node --test tests/*.test.ts"
   }
 }

@@ -4,6 +4,21 @@ export type WeightProfile =
   | "cost_first"
   | "latency_first";
 
+export type TaskProfile =
+  | "coding"
+  | "fast"
+  | "reasoning"
+  | "image"
+  | "vision";
+
+export const TASK_PROFILES: readonly TaskProfile[] = [
+  "coding",
+  "fast",
+  "reasoning",
+  "image",
+  "vision",
+] as const;
+
 export type ChatContentPart =
   | { type: "text"; text: string }
   | {
@@ -27,11 +42,18 @@ export interface MeshModel {
   is_free?: boolean;
   pricing?: {
     pricing_unit?: string;
-    prompt_usd_per_1m?: string;
-    completion_usd_per_1m?: string;
+    prompt_usd_per_1m?: string | null;
+    completion_usd_per_1m?: string | null;
+    image_output_usd_per_image?: string | null;
+    input_usd_per_unit?: string | null;
+    output_usd_per_unit?: string | null;
     [key: string]: unknown;
   };
   model_type?: string;
+  description?: string;
+  supports_thinking?: boolean;
+  supports_tools?: boolean;
+  supports_structured_output?: boolean;
   input_modalities?: string[];
   output_modalities?: string[];
   image_operations?: string[];
@@ -77,6 +99,19 @@ export interface ChatResult {
     classifierTokens?: number;
   };
   routing?: AutoRoutingMetadata;
+}
+
+export interface PriorityChatAttempt {
+  model: string;
+  priorityIndex: number;
+  ok: boolean;
+  error?: string;
+}
+
+export interface PriorityChatResult extends ChatResult {
+  task: TaskProfile;
+  priorityIndex: number;
+  attempts: PriorityChatAttempt[];
 }
 
 export interface StreamChatResult {
@@ -193,4 +228,109 @@ export interface VisionOptions {
   detail?: "auto" | "low" | "high";
   maxTokens?: number;
   temperature?: number;
+}
+
+export interface BalanceInfo {
+  balance_usd: string;
+  reserved_usd: string;
+  available_usd: string;
+  reserved_breakdown?: unknown[];
+  updated_at?: string | null;
+  message?: string | null;
+}
+
+export interface RateLimitBucket {
+  current: number;
+  limit: number;
+  is_default_limit?: boolean;
+  pct: number;
+  resets_in_seconds?: number | null;
+}
+
+export interface RateLimitsInfo {
+  as_of?: string;
+  key?: {
+    rpm?: RateLimitBucket;
+    rpd?: RateLimitBucket;
+    tpm?: RateLimitBucket;
+    spend_cap_usd?: number | null;
+    [key: string]: unknown;
+  } | null;
+  org?: unknown;
+  team?: unknown;
+  member?: unknown;
+}
+
+export interface UsageByModelEntry {
+  model: string;
+  requests: number;
+  error_requests?: number;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+  cost_usd?: string | number;
+  [key: string]: unknown;
+}
+
+export interface UsageSummaryOptions {
+  orgId?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface UsageSummary {
+  total_requests: number;
+  successful_requests: number;
+  error_requests: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  total_cost_usd: string;
+  by_model?: UsageByModelEntry[];
+  [key: string]: unknown;
+}
+
+export interface UsageEventsOptions {
+  orgId?: string;
+  limit?: number;
+  offset?: number;
+  model?: string;
+  status?: string;
+}
+
+export interface UsageEvent {
+  id: string;
+  request_id?: string;
+  key_label?: string;
+  model: string;
+  model_name?: string;
+  model_provider?: string;
+  stream?: boolean;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+  cost_usd?: string | number | null;
+  latency_ms?: number | null;
+  tokens_per_second?: number | null;
+  status?: string;
+  error_code?: string | null;
+  created_at?: string;
+  timestamp?: string;
+  [key: string]: unknown;
+}
+
+export interface UsageEventsResponse {
+  events: UsageEvent[];
+  total?: number;
+  has_more?: boolean;
+  [key: string]: unknown;
+}
+
+export interface PriorityConfig {
+  version: 1;
+  defaultWeightProfile: WeightProfile;
+  spendAlertUsd: number;
+  profiles: Record<TaskProfile, string[]>;
+  blocked: string[];
+  updatedAt: string;
 }

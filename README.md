@@ -8,7 +8,7 @@
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen)](#zero-dependency-design)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-[Overview](#overview) · [Why Antigravity + Mesh API](#why-integrate-mesh-api-with-google-antigravity) · [Use Cases](#real-world-use-cases) · [Features](#feature-matrix) · [Quickstart](#quickstart) · [Antigravity MCP Setup](#connecting-mesh-api-as-an-mcp-server-in-antigravity) · [Selecting Models](#selecting-mesh-models-inside-the-antigravity-app) · [CLI Reference](#cli-reference) · [Library API](#typescript-library-api) · [Architecture](#project-structure)
+[Overview](#overview) · [Why Antigravity + Mesh API](#why-integrate-mesh-api-with-google-antigravity) · [Dashboard](#mesh-control-center-dashboard) · [Use Cases](#real-world-use-cases) · [Features](#feature-matrix) · [Quickstart](#quickstart) · [Antigravity MCP Setup](#connecting-mesh-api-as-an-mcp-server-in-antigravity) · [Selecting Models](#selecting-mesh-models-inside-the-antigravity-app) · [CLI Reference](#cli-reference) · [Library API](#typescript-library-api) · [Architecture](#project-structure)
 
 ---
 
@@ -71,12 +71,15 @@ Pairing **Google Antigravity** (your agentic coding environment) with **Mesh API
 | Capability | Mesh Endpoint | `MeshClient` Method | CLI Command | Billing |
 | :--- | :--- | :--- | :--- | :--- |
 | **Catalog Discovery** | `GET /v1/models` | `listModels(filter?)` | `npm run dev -- models [filter]` | Free |
+| **Balance & Rate Limits** | `GET /v1/balance`, `/v1/usage/rate-limits` | `getBalance()`, `getRateLimits()` | `npm run dev -- balance` | Free |
+| **Usage & Cost Telemetry** | `POST /v1/usage`, `/v1/usage/events` | `getUsageSummary()`, `getUsageEvents()` | `npm run dev -- usage` | Free |
 | **Auto Router Preview** | `POST /v1/router/select` | `previewAutoRoute(opts)` | `npm run dev -- route "<prompt>"` | Free |
-| **Chat Completions** | `POST /v1/chat/completions` | `chat(opts)` | `npm run dev -- chat "<prompt>"` | Billed |
+| **Chat Completions & Priority Fallback** | `POST /v1/chat/completions` | `chat(opts)`, `chatWithPriority(task, ...)` | `npm run dev -- chat "<prompt>" [--task coding]` | Billed |
 | **Real-Time SSE Streaming** | `POST /v1/chat/completions` | `streamChat(opts, onToken)` | `npm run dev -- stream "<prompt>"` | Billed |
 | **Parallel Model Compare** | `POST /v1/chat/compare` | `compareModels(opts)` | `npm run dev -- compare "<prompt>"` | Billed |
 | **Image Generation & Save** | `POST /v1/images/generations` | `generateImage(opts)` + `saveGeneratedImage(...)` | `npm run dev -- image "<prompt>"` | Billed |
 | **Multimodal Vision** | `POST /v1/chat/completions` | `analyzeImage(opts)` | `npm run dev -- vision <img-or-url> "<prompt>"` | Billed |
+| **Local Control Dashboard** | Local UI + `/api/*` proxy | `startDashboardServer(opts)` | `npm run dashboard` | Free UI |
 
 ---
 
@@ -107,9 +110,18 @@ MESH_BASE_URL=https://api.meshapi.ai/v1
 npm test
 ```
 
-### 3. Run your first live commands
+### 3. Launch the Dashboard or run CLI commands
 
 ```bash
+# Launch the local Antigravity x Mesh Control Center Dashboard (http://localhost:4321)
+npm run dashboard
+
+# Free: check live credit balance & RPM/RPD/TPM limits
+npm run dev -- balance
+
+# Free: view total spend and per-model cost breakdown
+npm run dev -- usage
+
 # Free: search the live Mesh catalog for Gemini models
 npm run dev -- models gemini
 
@@ -119,6 +131,19 @@ npm run dev -- route "Design a distributed rate limiter in TypeScript" --profile
 # Stream a response using cost-optimized Auto Routing
 npm run dev -- stream "Say hello from Mesh API in one short sentence." --model auto --profile cost_first
 ```
+
+---
+
+## Mesh Control Center Dashboard
+
+Since Mesh models don't appear in Antigravity's built-in model dropdown, `antigravity-mesh-api` ships a **zero-dependency local Web Dashboard** (`npm run dashboard`, default `http://localhost:4321`) that keeps `MESH_API_KEY` strictly server-side:
+
+* **Usage & Charges:** Live available balance, spend alert gauge, RPM/RPD/TPM rate-limit bars, visual **Spend by Model** breakdown, and a live **Recent Request Charges** table (`tokens`, `latency_ms`, `tok/s`, exact `cost_usd`). Includes **USD / INR** and **Dark / Light** toggles.
+* **Model Catalog (1,274+ models):** Instant search, brand & modality filters (`Text`, `Image`, `Embedding`, `TTS`, `Video`), capability chips (`Thinking`, `Tools`, `Free`), price/context sorting, and an inline **`+ Prioritize…`** selector on every row.
+* **Priority & Antigravity Sync:** Rank ordered fallback chains (`#1 Primary → #2 Fallback → #3 Fallback`) across 5 task profiles (`coding`, `fast`, `reasoning`, `image`, `vision`) plus a `blocked` list, configure your default Auto Router `weight_profile` and soft spend alert, and sync directly to:
+  1. `mesh-priorities.json` (used automatically by `npm run dev -- chat "..." --task coding` with automatic fallback on errors), and
+  2. **Antigravity Rules** in one click (`.agents/rules/mesh-api.md` for workspace or `~/.gemini/config/rules/mesh-api.md` globally).
+* **Route & Compare Playground:** Test Mesh's Auto Router for free (`POST /v1/router/select`) side-by-side against your Priority #1 pick, or run live parallel model comparisons (`POST /v1/chat/compare`).
 
 ---
 
@@ -395,12 +420,17 @@ antigravity-mesh-api/
 ├── .github/workflows/ci.yml   # GitHub Actions CI running tests & CLI check on Node 22
 ├── src/
 │   ├── config.ts              # Zero-dependency .env loader & MeshConfig validation
-│   ├── types.ts               # Strict TypeScript types for all Mesh endpoints
-│   ├── meshClient.ts          # Typed MeshClient (chat, SSE stream, route, compare, image, vision)
-│   ├── cli.ts                 # Command-line interface for testing every capability
+│   ├── types.ts               # Strict TypeScript types for all Mesh & Dashboard endpoints
+│   ├── meshClient.ts          # Typed MeshClient (chat, stream, route, compare, image, vision, billing)
+│   ├── priorities.ts          # Task priority store, fallback resolver & Antigravity Rule generator
+│   ├── dashboard/
+│   │   ├── server.ts          # Zero-dependency Node 22 HTTP server & /api/* proxy
+│   │   └── public/            # 4-tab Mesh Control Center UI (HTML, Vanilla CSS, JS)
+│   ├── cli.ts                 # Command-line interface (dashboard, balance, usage, chat, compare, etc.)
 │   └── index.ts               # Public library exports
 ├── tests/
-│   └── meshClient.test.ts     # 10 unit tests using node:test and injected mock fetch
+│   ├── meshClient.test.ts     # Core MeshClient unit tests (node:test + mock fetch)
+│   └── dashboard.test.ts      # Billing API, priority fallback, rule sync & Dashboard server tests
 ├── .env.example               # Environment variable template (never commit .env)
 ├── package.json               # Node 22+ scripts (zero dependencies)
 ├── tsconfig.json              # Strict erasable TypeScript config
@@ -408,13 +438,13 @@ antigravity-mesh-api/
 ```
 
 ### Zero-Dependency Design
-All runtime and test functionality uses built-in Node.js 22 APIs (`fetch`, `ReadableStream`, `TextDecoder`, `node:fs/promises`, `node:test`, `node:assert/strict`) and erasable TypeScript syntax (`erasableSyntaxOnly: true`). That means zero supply-chain bloat, sub-second test runs, and instant execution anywhere Node 22+ is available.
+All runtime and test functionality uses built-in Node.js 22 APIs (`node:http`, `fetch`, `ReadableStream`, `TextDecoder`, `node:fs/promises`, `node:test`, `node:assert/strict`) and erasable TypeScript syntax (`erasableSyntaxOnly: true`). That means zero supply-chain bloat, sub-second test runs, and instant execution anywhere Node 22+ is available.
 
 ---
 
 ## Testing & Security
 
-* **Run the test suite:** `npm test` executes 10 unit tests covering config validation, Mesh catalog array parsing, Auto Routing body & header metadata, SSE streaming, `/v1/router/select`, `/v1/chat/compare`, image generation + saving, local-file Vision base64 encoding, and structured API error surfacing—all offline via injected mock `fetch`.
+* **Run the test suite:** `npm test` executes 14 unit tests covering config validation, Mesh catalog array parsing, Auto Routing body & header metadata, SSE streaming, `/v1/router/select`, `/v1/chat/compare`, image generation + saving, local-file Vision base64 encoding, billing/usage endpoints, priority fallback execution, Antigravity rule generation, and Dashboard `/api/*` server routes—all offline via injected mock `fetch`.
 * **Keep keys safe:** Never commit `.env` or hardcode `rsk_...` keys in source files. Configure per-key spend caps, rate limits, and model allowlists in the [Mesh Dashboard](https://meshapi.ai).
 * **Resources:** [Mesh API Quickstart](https://developers.meshapi.ai/docs/getting-started/quickstart) · [Mesh MCP Docs](https://developers.meshapi.ai/agent/mcp) · [Model Catalog & Pricing](https://meshapi.ai/models) · [Google Antigravity MCP Docs](https://antigravity.google/docs/mcp/)
 

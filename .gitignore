@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .env
+mesh-priorities.json
 *.png
 *.jpg
 *.jpeg

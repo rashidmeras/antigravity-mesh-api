@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mesh API Control Center — Google Antigravity</title>
+    <meta
+      name="description"
+      content="Local control plane for Google Antigravity users to browse Mesh API models, assign task-based priorities, sync Antigravity Rules, and track live usage charges."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310b981'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'%3EM%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Primary navigation">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">M</div>
+          <div class="brand-text">
+            <span class="brand-title">Mesh Control</span>
+            <span class="brand-sub">for Antigravity</span>
+          </div>
+        </div>
+
+        <nav class="nav-list" role="tablist" aria-label="Dashboard sections">
+          <button
+            id="nav-overview"
+            class="nav-item active"
+            role="tab"
+            aria-selected="true"
+            data-tab="overview"
+          >
+            <span class="nav-icon" aria-hidden="true">◎</span>
+            <span>Usage &amp; Charges</span>
+          </button>
+          <button
+            id="nav-catalog"
+            class="nav-item"
+            role="tab"
+            aria-selected="false"
+            data-tab="catalog"
+          >
+            <span class="nav-icon" aria-hidden="true">⊞</span>
+            <span>Model Catalog</span>
+            <span id="nav-catalog-count" class="nav-count">—</span>
+          </button>
+          <button
+            id="nav-priorities"
+            class="nav-item"
+            role="tab"
+            aria-selected="false"
+            data-tab="priorities"
+          >
+            <span class="nav-icon" aria-hidden="true">⇅</span>
+            <span>Priority &amp; Sync</span>
+          </button>
+          <button
+            id="nav-playground"
+            class="nav-item"
+            role="tab"
+            aria-selected="false"
+            data-tab="playground"
+          >
+            <span class="nav-icon" aria-hidden="true">⚡</span>
+            <span>Route &amp; Compare</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="balance-card-mini">
+            <span class="mini-label">Available Credit</span>
+            <strong id="sidebar-balance" class="mono">$—</strong>
+            <span id="sidebar-updated" class="mini-meta">Connecting…</span>
+          </div>
+        </div>
+      </aside>
+
+      <div class="main-column">
+        <header class="topbar">
+          <div class="topbar-title">
+            <h1 id="page-heading">Usage &amp; Charges</h1>
+            <p id="page-subtitle">
+              Live balance, spend breakdown by model, rate limits, and request telemetry
+            </p>
+          </div>
+          <div class="topbar-actions">
+            <div class="segmented" role="group" aria-label="Currency display">
+              <button id="currency-usd" class="seg-btn active" data-currency="USD">
+                USD
+              </button>
+              <button id="currency-inr" class="seg-btn" data-currency="INR">
+                INR
+              </button>
+            </div>
+            <button
+              id="theme-toggle"
+              class="btn btn-ghost"
+              title="Toggle dark or light theme"
+            >
+              Light
+            </button>
+            <button id="refresh-btn" class="btn btn-primary">Refresh</button>
+          </div>
+        </header>
+
+        <main class="content">
+          <!-- TAB 1: USAGE & CHARGES -->
+          <section id="tab-overview" class="tab-panel active" role="tabpanel">
+            <div id="spend-alert-banner" class="alert-banner hidden" role="status"></div>
+
+            <div class="kpi-grid">
+              <article class="kpi-card">
+                <div class="kpi-label">Available Balance</div>
+                <div id="kpi-balance" class="kpi-value mono">—</div>
+                <div id="kpi-balance-meta" class="kpi-sub">Reserved: —</div>
+              </article>
+              <article class="kpi-card">
+                <div class="kpi-label">Total Spend (Key)</div>
+                <div id="kpi-spend" class="kpi-value mono">—</div>
+                <div class="progress-track" aria-hidden="true">
+                  <div id="kpi-spend-bar" class="progress-fill"></div>
+                </div>
+                <div id="kpi-spend-meta" class="kpi-sub">Alert threshold: —</div>
+              </article>
+              <article class="kpi-card">
+                <div class="kpi-label">Requests &amp; Reliability</div>
+                <div id="kpi-requests" class="kpi-value mono">—</div>
+                <div id="kpi-requests-meta" class="kpi-sub">Tokens: —</div>
+              </article>
+              <article class="kpi-card">
+                <div class="kpi-label">Key Rate Limits</div>
+                <div class="rate-list">
+                  <div class="rate-row">
+                    <span>RPM</span>
+                    <div class="rate-bar"><div id="rate-rpm-bar" class="rate-fill"></div></div>
+                    <span id="rate-rpm-val" class="mono">—</span>
+                  </div>
+                  <div class="rate-row">
+                    <span>RPD</span>
+                    <div class="rate-bar"><div id="rate-rpd-bar" class="rate-fill"></div></div>
+                    <span id="rate-rpd-val" class="mono">—</span>
+                  </div>
+                  <div class="rate-row">
+                    <span>TPM</span>
+                    <div class="rate-bar"><div id="rate-tpm-bar" class="rate-fill"></div></div>
+                    <span id="rate-tpm-val" class="mono">—</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <div class="split-grid">
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Spend by Model</h2>
+                    <p class="panel-sub">Cost share, requests, and token consumption per model</p>
+                  </div>
+                </div>
+                <div id="spend-by-model-list" class="bar-breakdown">
+                  <div class="empty-state">Loading usage breakdown…</div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Active Priority Primary Models</h2>
+                    <p class="panel-sub">Quick view of your #1 ranked Mesh model per Antigravity task</p>
+                  </div>
+                  <button id="jump-priorities-btn" class="btn btn-ghost btn-sm">
+                    Edit Priorities →
+                  </button>
+                </div>
+                <div id="overview-priorities-summary" class="priority-summary-list"></div>
+              </section>
+            </div>
+
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Recent Request Charges</h2>
+                  <p class="panel-sub">Live per-request billing log from POST /v1/usage/events</p>
+                </div>
+                <span id="events-count-label" class="muted mono"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Model</th>
+                      <th>Provider</th>
+                      <th class="num">Tokens (In / Out)</th>
+                      <th class="num">Latency</th>
+                      <th class="num">Speed</th>
+                      <th>Status</th>
+                      <th class="num">Charge</th>
+                    </tr>
+                  </thead>
+                  <tbody id="events-tbody">
+                    <tr>
+                      <td colspan="8" class="empty-cell">Loading recent requests…</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+
+          <!-- TAB 2: MODEL CATALOG -->
+          <section id="tab-catalog" class="tab-panel" role="tabpanel">
+            <section class="panel">
+              <div class="catalog-toolbar">
+                <input
+                  id="catalog-search"
+                  type="search"
+                  class="input search-input"
+                  placeholder="Search models by ID or name (claude, gpt-5, flux)…"
+                  aria-label="Search models"
+                />
+                <select id="catalog-brand" class="select" aria-label="Filter by brand">
+                  <option value="">All Brands</option>
+                </select>
+                <select id="catalog-type" class="select" aria-label="Filter by type">
+                  <option value="">All Types</option>
+                  <option value="text">Text / Chat</option>
+                  <option value="image">Image</option>
+                  <option value="embedding">Embedding</option>
+                  <option value="tts">Text-to-Speech</option>
+                  <option value="video">Video</option>
+                </select>
+                <select id="catalog-sort" class="select" aria-label="Sort models">
+                  <option value="id">Sort: Name (A–Z)</option>
+                  <option value="prompt_asc">Sort: Input Price (Low → High)</option>
+                  <option value="prompt_desc">Sort: Input Price (High → Low)</option>
+                  <option value="ctx_desc">Sort: Context Window (Largest)</option>
+                </select>
+              </div>
+
+              <div class="filter-chips">
+                <label class="chip-toggle">
+                  <input id="filter-thinking" type="checkbox" />
+                  <span>Thinking</span>
+                </label>
+                <label class="chip-toggle">
+                  <input id="filter-tools" type="checkbox" />
+                  <span>Tool Calling</span>
+                </label>
+                <label class="chip-toggle">
+                  <input id="filter-free" type="checkbox" />
+                  <span>Free Models</span>
+                </label>
+                <span id="catalog-match-count" class="chip-meta mono"></span>
+                <button id="catalog-refresh-btn" class="btn btn-ghost btn-sm push-right">
+                  Reload Catalog
+                </button>
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Model ID</th>
+                      <th>Type</th>
+                      <th class="num">Context</th>
+                      <th class="num">Input / 1M</th>
+                      <th class="num">Output / 1M (or Image)</th>
+                      <th>Capabilities</th>
+                      <th class="num">Assign Priority</th>
+                    </tr>
+                  </thead>
+                  <tbody id="catalog-tbody">
+                    <tr>
+                      <td colspan="7" class="empty-cell">Loading Mesh model catalog…</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="pagination-bar">
+                <button id="catalog-prev" class="btn btn-ghost btn-sm">← Previous</button>
+                <span id="catalog-page-info" class="muted mono">Page 1</span>
+                <button id="catalog-next" class="btn btn-ghost btn-sm">Next →</button>
+              </div>
+            </section>
+          </section>
+
+          <!-- TAB 3: PRIORITY & ANTIGRAVITY SYNC -->
+          <section id="tab-priorities" class="tab-panel" role="tabpanel">
+            <div class="priority-layout">
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Task Priority Chains</h2>
+                    <p class="panel-sub">
+                      Rank models (#1 Primary → #2 Fallback → #3 Fallback) for each Antigravity task
+                    </p>
+                  </div>
+                  <button id="reset-priorities-btn" class="btn btn-ghost btn-sm">
+                    Reset Defaults
+                  </button>
+                </div>
+
+                <div class="task-tabs" id="priority-task-tabs" role="tablist"></div>
+
+                <div class="task-meta-row">
+                  <p id="active-task-desc" class="muted"></p>
+                </div>
+
+                <div id="priority-list" class="priority-list"></div>
+
+                <form id="add-priority-form" class="inline-form">
+                  <input
+                    id="add-priority-input"
+                    class="input"
+                    list="all-models-datalist"
+                    placeholder="Add model ID (e.g. anthropic/claude-sonnet-5.5)…"
+                    autocomplete="off"
+                  />
+                  <datalist id="all-models-datalist"></datalist>
+                  <button type="submit" class="btn btn-primary">Add</button>
+                </form>
+
+                <div class="settings-row">
+                  <label class="field">
+                    <span>Default Auto Router Profile</span>
+                    <select id="default-weight-profile" class="select">
+                      <option value="balanced">balanced (Quality / Cost / Speed)</option>
+                      <option value="quality_first">quality_first</option>
+                      <option value="cost_first">cost_first</option>
+                      <option value="latency_first">latency_first</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Spend Alert Threshold (USD)</span>
+                    <input
+                      id="spend-alert-input"
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      class="input mono"
+                    />
+                  </label>
+                </div>
+
+                <div class="actions-bar">
+                  <button id="save-priorities-btn" class="btn btn-primary">
+                    Save Priorities
+                  </button>
+                  <span id="priority-save-status" class="muted"></span>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Antigravity Rule Sync</h2>
+                    <p class="panel-sub">
+                      Sync your ranked priorities straight into Antigravity Desktop, CLI &amp; Mobile
+                    </p>
+                  </div>
+                </div>
+
+                <div class="sync-actions">
+                  <button id="sync-workspace-btn" class="btn btn-primary">
+                    Sync Workspace (.agents/rules/mesh-api.md)
+                  </button>
+                  <button id="sync-global-btn" class="btn btn-secondary">
+                    Sync Global (~/.gemini/config/rules/mesh-api.md)
+                  </button>
+                  <button id="copy-rule-btn" class="btn btn-ghost">Copy Markdown</button>
+                </div>
+
+                <pre id="rule-preview" class="code-preview"></pre>
+              </section>
+            </div>
+          </section>
+
+          <!-- TAB 4: ROUTE & COMPARE PLAYGROUND -->
+          <section id="tab-playground" class="tab-panel" role="tabpanel">
+            <div class="playground-grid">
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Auto Router Preview (Free)</h2>
+                    <p class="panel-sub">
+                      Compare Mesh's live Auto Router pick against your #1 priority model — $0 billed
+                    </p>
+                  </div>
+                </div>
+                <form id="route-preview-form" class="stack-form">
+                  <label class="field">
+                    <span>Prompt</span>
+                    <textarea
+                      id="route-prompt"
+                      class="textarea"
+                      rows="3"
+                      placeholder="Design a distributed rate limiter in TypeScript…"
+                    >Design a distributed rate limiter in TypeScript</textarea>
+                  </label>
+                  <div class="settings-row">
+                    <label class="field">
+                      <span>Task Profile</span>
+                      <select id="route-task" class="select">
+                        <option value="coding">coding</option>
+                        <option value="fast">fast</option>
+                        <option value="reasoning">reasoning</option>
+                        <option value="image">image</option>
+                        <option value="vision">vision</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Weight Profile</span>
+                      <select id="route-weight" class="select">
+                        <option value="balanced">balanced</option>
+                        <option value="quality_first" selected>quality_first</option>
+                        <option value="cost_first">cost_first</option>
+                        <option value="latency_first">latency_first</option>
+                      </select>
+                    </label>
+                  </div>
+                  <button id="route-preview-btn" type="submit" class="btn btn-primary">
+                    Preview Routing Decision (Free)
+                  </button>
+                </form>
+                <div id="route-preview-result" class="result-box hidden"></div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Priority Model Compare</h2>
+                    <p class="panel-sub">
+                      Run a live side-by-side comparison across 2–3 models via POST /v1/chat/compare
+                    </p>
+                  </div>
+                </div>
+                <form id="compare-form" class="stack-form">
+                  <label class="field">
+                    <span>Prompt</span>
+                    <textarea
+                      id="compare-prompt"
+                      class="textarea"
+                      rows="3"
+                      placeholder="Explain WebSockets vs Server-Sent Events in 2 sentences."
+                    >Explain WebSockets vs Server-Sent Events in 2 sentences.</textarea>
+                  </label>
+                  <label class="field">
+                    <span>Models (comma-separated, up to 5)</span>
+                    <input
+                      id="compare-models"
+                      class="input mono"
+                      value="openai/gpt-4o-mini, anthropic/claude-haiku-4.5"
+                    />
+                  </label>
+                  <div class="compare-options-row">
+                    <label class="chip-toggle">
+                      <input id="compare-skip-judge" type="checkbox" checked />
+                      <span>Skip judge synthesis (faster / lower cost)</span>
+                    </label>
+                    <button id="use-fast-priorities-btn" type="button" class="btn btn-ghost btn-sm">
+                      Load Fast Priorities
+                    </button>
+                  </div>
+                  <button id="compare-run-btn" type="submit" class="btn btn-primary">
+                    Run Live Comparison
+                  </button>
+                </form>
+                <div id="compare-results" class="compare-results"></div>
+              </section>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>
