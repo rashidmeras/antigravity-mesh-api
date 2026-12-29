@@ -4,6 +4,7 @@ dist/
 mesh-priorities.json
 mesh_control_dashboard.html
 *.png
+!docs/screenshots/*.png
 *.jpg
 *.jpeg
 *.webp
