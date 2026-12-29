@@ -138,6 +138,8 @@ npm run dev -- stream "Say hello from Mesh API in one short sentence." --model a
 
 Since Mesh models don't appear in Antigravity's built-in model dropdown, `antigravity-mesh-api` ships a **zero-dependency local Web Dashboard** (`npm run dashboard`, default `http://localhost:4321`) that keeps `MESH_API_KEY` strictly server-side:
 
+![Mesh API Control Center Dashboard](./docs/screenshots/mesh-control-center.png)
+
 * **Usage & Charges:** Live available balance, spend alert gauge, RPM/RPD/TPM rate-limit bars, visual **Spend by Model** breakdown, and a live **Recent Request Charges** table (`tokens`, `latency_ms`, `tok/s`, exact `cost_usd`). Includes **USD / INR** and **Dark / Light** toggles.
 * **Model Catalog (1,274+ models):** Instant search, brand & modality filters (`Text`, `Image`, `Embedding`, `TTS`, `Video`), capability chips (`Thinking`, `Tools`, `Free`), price/context sorting, and an inline **`+ Prioritize…`** selector on every row.
 * **Priority & Antigravity Sync:** Rank ordered fallback chains (`#1 Primary → #2 Fallback → #3 Fallback`) across 5 task profiles (`coding`, `fast`, `reasoning`, `image`, `vision`) plus a `blocked` list, configure your default Auto Router `weight_profile` and soft spend alert, and sync directly to:
