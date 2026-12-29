@@ -329,3 +329,35 @@ describe("Dashboard HTTP server", () => {
     }
   });
 });
+
+describe("Live HTML Dashboard Snapshot", () => {
+  it("generates a self-contained HTML snapshot without leaking API keys", async () => {
+    const { generateDashboardSnapshot } = await import(
+      "../src/dashboard/snapshot.ts"
+    );
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "mesh-snap-"));
+    try {
+      const secretKey = "rsk_super_secret_should_never_appear";
+      const client = new MeshClient({
+        apiKey: secretKey,
+        fetch: createMockMeshFetch(),
+      });
+      const outPath = path.join(tmpDir, "mesh_control_dashboard.html");
+      const res = await generateDashboardSnapshot({
+        client,
+        priorityFilePath: path.join(tmpDir, "mesh-priorities.json"),
+        outputPath: outPath,
+      });
+
+      assert.equal(res.modelCount, 2);
+      assert.ok(res.bytes > 1000);
+      const html = await readFile(outPath, "utf8");
+      assert.match(html, /Mesh API Control Center/);
+      assert.match(html, /anthropic\/claude-sonnet-5\.5/);
+      assert.match(html, /4\.25/);
+      assert.equal(html.includes(secretKey), false);
+    } finally {
+      await rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
