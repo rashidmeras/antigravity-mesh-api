@@ -1,8 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadMeshConfig, type MeshConfigOverrides } from "./config.ts";
+import { resolveModelsForTask } from "./priorities.ts";
 import type {
   AutoRoutingMetadata,
+  BalanceInfo,
   ChatMessage,
   ChatOptions,
   ChatResult,
@@ -13,9 +15,18 @@ import type {
   GenerateImageOptions,
   GenerateImageResult,
   MeshModel,
+  PriorityChatAttempt,
+  PriorityChatResult,
+  PriorityConfig,
+  RateLimitsInfo,
   RouterSelectOptions,
   RouterSelectResult,
   StreamChatResult,
+  TaskProfile,
+  UsageEventsOptions,
+  UsageEventsResponse,
+  UsageSummary,
+  UsageSummaryOptions,
   VisionOptions,
 } from "./types.ts";
 
@@ -121,7 +132,7 @@ function parseRoutingFromBody(
 /**
  * Zero-dependency typed client for the Mesh API gateway (https://api.meshapi.ai/v1).
  * Covers OpenAI-compatible chat, streaming, images, and vision alongside
- * Mesh-native Auto Routing, Router Select preview, and Model Compare.
+ * Mesh-native Auto Routing, Router Select preview, Model Compare, and Usage/Billing APIs.
  */
 export class MeshClient {
   readonly baseURL: string;
@@ -149,6 +160,57 @@ export class MeshClient {
         m.id.toLowerCase().includes(needle) ||
         (m.name?.toLowerCase().includes(needle) ?? false)
     );
+  }
+
+  /** Fetches current prepaid credit balance (`GET /v1/balance`). */
+  async getBalance(): Promise<BalanceInfo> {
+    const { data } = await this.requestJson<BalanceInfo>("GET", "/balance");
+    return data;
+  }
+
+  /** Fetches live RPM/RPD/TPM rate limit utilization (`GET /v1/usage/rate-limits`). */
+  async getRateLimits(): Promise<RateLimitsInfo> {
+    const { data } = await this.requestJson<RateLimitsInfo>(
+      "GET",
+      "/usage/rate-limits"
+    );
+    return data;
+  }
+
+  /** Fetches usage summary and per-model cost breakdown (`POST /v1/usage`). */
+  async getUsageSummary(
+    options: UsageSummaryOptions = {}
+  ): Promise<UsageSummary> {
+    const payload: Record<string, unknown> = {
+      org_id: options.orgId ?? "self",
+      ...(options.startDate ? { start_date: options.startDate } : {}),
+      ...(options.endDate ? { end_date: options.endDate } : {}),
+    };
+    const { data } = await this.requestJson<UsageSummary>(
+      "POST",
+      "/usage",
+      payload
+    );
+    return data;
+  }
+
+  /** Fetches per-request billing & latency history (`POST /v1/usage/events`). */
+  async getUsageEvents(
+    options: UsageEventsOptions = {}
+  ): Promise<UsageEventsResponse> {
+    const payload: Record<string, unknown> = {
+      org_id: options.orgId ?? "self",
+      limit: options.limit ?? 25,
+      ...(options.offset !== undefined ? { offset: options.offset } : {}),
+      ...(options.model ? { model: options.model } : {}),
+      ...(options.status ? { status: options.status } : {}),
+    };
+    const { data } = await this.requestJson<UsageEventsResponse>(
+      "POST",
+      "/usage/events",
+      payload
+    );
+    return data;
   }
 
   /**
@@ -197,6 +259,59 @@ export class MeshClient {
         : undefined,
       routing: parseRoutingFromBody(data, headers),
     };
+  }
+
+  /**
+   * Runs a chat completion trying models in the ranked priority order for `task`,
+   * automatically falling back to the next prioritized model if one fails.
+   */
+  async chatWithPriority(
+    task: TaskProfile,
+    options: Omit<ChatOptions, "model">,
+    priorityConfig: PriorityConfig
+  ): Promise<PriorityChatResult> {
+    const candidates = resolveModelsForTask(priorityConfig, task);
+    const modelsToTry = candidates.length > 0 ? candidates : ["auto"];
+    const attempts: PriorityChatAttempt[] = [];
+    let lastError: unknown;
+
+    for (let i = 0; i < modelsToTry.length; i++) {
+      const modelId = modelsToTry[i];
+      try {
+        const result = await this.chat({
+          ...options,
+          model: modelId,
+          weightProfile:
+            modelId === "auto"
+              ? (options.weightProfile ?? priorityConfig.defaultWeightProfile)
+              : options.weightProfile,
+        });
+        attempts.push({ model: modelId, priorityIndex: i, ok: true });
+        return {
+          ...result,
+          task,
+          priorityIndex: i,
+          attempts,
+        };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        attempts.push({
+          model: modelId,
+          priorityIndex: i,
+          ok: false,
+          error: message,
+        });
+        lastError = err;
+      }
+    }
+
+    const summary = attempts
+      .map((a) => `${a.model}: ${a.error ?? "failed"}`)
+      .join(" | ");
+    throw new Error(
+      `All prioritized models failed for task "${task}": ${summary}`,
+      { cause: lastError }
+    );
   }
 
   /**
